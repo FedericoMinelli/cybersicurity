@@ -1,0 +1,19 @@
+GENERALI:
+whoami -> printa nome utente attuale
+which comando -> printa percorso assoluto del comando comando
+-------------------------------------------------------------------------------
+SSH:
+ssh nome_utente@indirizzo_ip
+ssh -p 2222 nome_utente@indirizzo_ip	-> in caso di porta diversa dalla 22
+ssh -i percorso/della/chiave nome_utente@indirizzo_ip	-> in caso di file chiave
+---------------------------------------------------------------------------------
+GRUPPI:
+cat /etc/group		-> mostra gruppi, es: sudo:x:27:utente-lab (<nome gruppo>:x:<GID>:<utente1,utente2>)
+groups nome-utente	-> mostra direttamente tutti di cui fa parte quel nome-utente
+
+sudo gpasswd -d nome_utente sudo	-> rimuove dal gruppo sudo l'utente nome_utente
+sudo deluser nome_utente sudo	-> rimuove dal gruppo sudo l'utente nome_utente, può causare problemi con simboli come -
+----------------------------------------------------------------------------------
+PERMESSI:
+ls -l <qualcosa>		-> mostra permessi e proprietario di quel qualcosa, se è una directory lo mostra per ogni file contenuto
+ls -ld <dir>		-> mostra quello sopra ma tratta directory come file, mostra permessi e prop della cartella

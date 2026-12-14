@@ -1,0 +1,236 @@
+ESERCIZI (ogni gile .sh dovrà iniziare con questa esatta riga -> #!/bin/bash):
+
+Es1 - Configura sudo affinchè un utente possa eseguire solo un comando specifico (e.s: nmap))
+
+echo 'utente-lab ALL=(ALL) /usr/bin/nmap' | sudo tee /etc/sudoers.d/utente-lab
+sudo chmod 440 /etc/sudoers.d/utente-lab
+sudo gpasswd -d utente-lab sudo 2>/dev/null || true
+-----------------------------------------------------------------------------------------------
+Es2 - Configura sudo affinchè un utente possa eseguire solo un comando specifico ma senza un parametro (e.s: si puo eseguire nmap ma non nmap -p)
+
+echo 'utente-lab ALL=(ALL) /usr/bin/nmap, !/usr/bin/nmap ?*' | sudo tee /etc/sudoers.d/utente-lab
+sudo chmod 440 /etc/sudoers.d/utente-lab
+sudo gpasswd -d utente-lab sudo 2>/dev/null || true
+-----------------------------------------------------------------------------------------------
+Es3 e 4 - Cercare tutti gli eseguibili con SUID e Cercare tutti gli eseguibili con SGID
+
+3) sudo find / -perm -4100 -type f -exec ls -la {} + 2>/dev/null
+4) sudo find / -perm -2010 -type f -exec ls -la {} + 2>/dev/null
+-----------------------------------------------------------------------------------------------
+Es5 - file dedicato
+-----------------------------------------------------------------------------------------------
+Es6 - Installare e configurare un modulo PAM per richiedere caratteristiche minime alla password (min 8 caratteri, maiuscole, minuscole e simboli)
+
+andare su root (su -), poi fare:
+
+cp /etc/security/pwquality.conf /etc/security/pwquality.conf.bak -> crea file beackup, non necessario solo per tornare indietro se si sbaglia
+
+cat << 'EOF' >> /etc/security/pwquality.conf
+minlen = 8		 # Lunghezza minima password (8 caratteri)
+ucredit = -1		 # Almeno 1 maiuscola (valore negativo = minimo obbligatorio)
+lcredit = -1		 # Almeno 1 minuscola
+dcredit = -1		 # Almeno 1 numero
+ocredit = -1		 # Almeno 1 simbolo (!@#$...)
+# minclass = 3		 # Minimo 3 categorie diverse su 4 (alternativa ai *credit sopra)
+maxrepeat = 3		 # Max 3 caratteri uguali consecutivi (es. vieta "aaa")
+maxsequence = 3		 # Max 3 caratteri in sequenza (es. vieta "1234" o "abcd")
+maxclassrepeat = 4	 # Max 4 caratteri consecutivi della stessa classe (es. vieta "12345")
+difok = 5		 # Almeno 5 caratteri diversi rispetto alla vecchia password
+usercheck = 1		 # Vieta il nome utente nella password (1 = attivo)
+gecoscheck = 1		 # Vieta nome/cognome reale (campo GECOS) nella password
+dictcheck = 1		 # Controllo parole di dizionario (1 = attivo, 0 = disattivo)
+badwords = debian esame  # Parole specifiche vietate (separate da spazio)
+enforce_for_root	 # Applica tutti i controlli anche all'utente root
+EOF
+
+usare passwd dall'utente per verificare funzionamento
+--------------------------------------------------------------------------------------------
+Es7 - Imposta una password a GRUB così da non permettere l'avvio del sistema operativo con parametri del kernel non standard
+
+grub-mkpasswd-pbkdf2	(-> salva password hashata del tipo grub.pbkdf2.sha512.10000.HASH)
+
+sudo tee -a /etc/grub.d/40_custom << 'EOF'
+set superusers="admin"
+password_pbkdf2 admin grub.pbkdf2.sha512.10000.HASH
+EOF
+
+sudo sed -i 's/^CLASS="--class gnu-linux --class gnu --class os"/CLASS="--class gnu-linux --class gnu --class os --unrestricted"/' /etc/grub.d/10_linux
+
+sudo update-grub
+-----------------------------------------------------------------------------------------------------
+Es8 - Rendi la cartella /var/log leggibile solo da root
+
+sudo chown root:root /var/log		-> cambiare proprietario, il primo è l'utente, il secondo il gruppo
+sudo chmod 700 /var/log
+-----------------------------------------------------------------------------------------------------
+Es9 - Configura un utente per poter fare cat dei logs ma non essere amministratore (va configurato sudoers in modo opportuno)
+
+sudo useradd -m -s /bin/bash utente-log			-> fare questi comandi solo per creare nuovo utente senza privilegi amministratore, forse non necessario
+sudo passwd utente-log
+
+echo 'utente-log ALL=(root) /usr/bin/cat /var/log/*, !/usr/bin/cat *..*, !/usr/bin/cat * *' | sudo tee /etc/sudoers.d/utente-log
+sudo chmod 440 /etc/sudoers.d/utente-log
+sudo visudo -c -f /etc/sudoers.d/utente-log		-> non necessario, controlla che sintassi sia corretta
+-----------------------------------------------------------------------------------------------------
+Es10 - Trova tutti i processi che hanno un file descriptor aperto dentro la cartella /var/log (il comando lsof tornerà comodo)
+
+sudo lsof +D /var/log	-> dentro /var/log e sottocartelle, controllo ricorsivo
+sudo lsof +d /var/log	-> esclusivamente dentro /var/log
+---------------------------------------------------------------------------------------------------
+Es11 - Usa docker per effettuare un privilege escalation
+
+creo utente come fatto in precedenza, poi:
+sudo usermod -aG docker utente-log	-> aggiunte utente al gruppo docker
+su - utente-log
+docker run -v /:/mnt --rm -it alpine chroot /mnt /bin/bash
+---------------------------------------------------------------------------------------------------
+Es12 e 13 - Cercare se esiste un qualche file/directory all'interno della home di un utente che sia scrivibile da tutti gli utenti
+
+12)
+sudo find /home -type f -perm -002 -ls			-> controllo per tutti gli utenti
+sudo find /home/nome_utente -type f -perm -002 -ls	-> controllo per l'utente nome_utente
+
+13) cambia -type f in -type d
+---------------------------------------------------------------------------------------------------
+Es 14 - Creare un utente con la password che scade ogni giorno
+
+sudo chage -M 1 utente-test           # scadenza password ogni N giorni (-1 per disabilitare la scadenza)
+sudo chage -m 7 utente-test           # giorni minimi di attesa prima di poter ricambiare la password
+sudo chage -W 7 utente-test           # giorni di preavviso mostrati all'utente prima della scadenza
+sudo chage -I 5 utente-test           # giorni dopo la scadenza prima di disabilitare/bloccare l'account
+sudo chage -E 2026-12-31 utente-test  # data di scadenza dell'intero account (YYYY-MM-DD; -1 per rimuoverla)
+sudo chage -d 0 utente-test           # forza l'utente a cambiare password al prossimo login
+sudo chage -l utente-test             # mostra tutte le scadenze attuali dell'utente (comando di verifica)
+---------------------------------------------------------------------------------------------------
+Es IPTABLES - Imposta Iptables affinché: (le righe con ** sono quelle minime e indispensabili, perché proprio richieste dalla consegna)
+
+# sudo iptables -F	-> mettere prima di tutte config commentato perché potrebbe servire se file runnati su macchina con gia delle configurazioni
+
+- sia permesso l'accesso alla macchina solo via SSH (TCP port 22)
+
+sudo iptables -A INPUT -i lo -j ACCEPT	-> permetto comunicazione interna della macchina con la loopback
+sudo iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT	-> permetto connessioni gia avviate
+sudo iptables -A INPUT -p tcp --dport 22 -j ACCEPT				**
+sudo iptables -P INPUT DROP		-> blocco il resto in entrata		**
+sudo iptables -P FORWARD DROP		-> evito che faccia da router
+sudo iptables -P OUTPUT ACCEPT		-> permetto traffico in uscita
+
+- sia permesso l'accesso alla macchina solo via SSH (TCP port 22) dall'IP 1.2.3.4 e ad un webserver da qualunque IP (TCP port 80 e 443)
+
+sudo iptables -A INPUT -i lo -j ACCEPT
+sudo iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+sudo iptables -A INPUT -p tcp -s 1.2.3.4 --dport 22 -j ACCEPT	**	-> devo specificare ip che può accedere a me
+sudo iptables -A INPUT -p tcp --dport 80 -j ACCEPT		**
+sudo iptables -A INPUT -p tcp --dport 443 -j ACCEPT		**
+sudo iptables -P INPUT DROP					**
+sudo iptables -P FORWARD DROP
+sudo iptables -P OUTPUT ACCEPT
+
+- sia bloccato tutto il traffico Internet sulla macchina (gli utenti non possono navigare) ma sia funzionante il webserver (TCP port 80 e 443)
+
+sudo iptables -A INPUT -i lo -j ACCEPT
+sudo iptables -A OUTPUT -o lo -j ACCEPT		-> devo permettere uscita verso la loopback
+sudo iptables -A INPUT -p tcp --dport 80 -j ACCEPT						**
+sudo iptables -A INPUT -p tcp --dport 443 -j ACCEPT						**
+sudo iptables -A OUTPUT -p tcp --sport 80 -m conntrack --ctstate ESTABLISHED -j ACCEPT		**
+sudo iptables -A OUTPUT -p tcp --sport 443 -m conntrack --ctstate ESTABLISHED -j ACCEPT		**
+sudo iptables -P INPUT DROP									**
+sudo iptables -P FORWARD DROP
+sudo iptables -P OUTPUT DROP		-> blocco tutto il resto del traffico in uscita		**
+
+- sia permesso l'accesso alla macchina solo via SSH (TCP port 22) e ad un webserver (TCP port 80 e 443)
+
+sudo iptables -A INPUT -i lo -j ACCEPT
+sudo iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+sudo iptables -A INPUT -p tcp --dport 22 -j ACCEPT	**
+sudo iptables -A INPUT -p tcp --dport 80 -j ACCEPT	**
+sudo iptables -A INPUT -p tcp --dport 443 -j ACCEPT	**
+sudo iptables -P INPUT DROP				**
+sudo iptables -P FORWARD DROP
+sudo iptables -P OUTPUT ACCEPT
+
+# TECNICA PER SALVARE TUTTI GLI SCRIPT PRECEDENTI
+sudo iptables-save | sudo tee /root/iptables.bak
+# sudo iptables-restore < /root/iptables.bak
+
+---------------------------------------------------------------------------------------------------------
+REGOLE GENERALI PER IPTABLES:
+
+# --- 1. BASE DI SISTEMA ---
+sudo iptables -A INPUT -i lo -j ACCEPT                                       # Permette traffico interno in entrata (localhost)
+sudo iptables -A OUTPUT -o lo -j ACCEPT                                     # Permette traffico interno in uscita (serve se OUTPUT è DROP)
+sudo iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT # Permette risposte a connessioni avviate dalla macchina
+
+# --- 2. PERMETTERE O NEGARE ACCESSI IN ENTRATA ---
+sudo iptables -A INPUT -p tcp --dport <PORTA> -j ACCEPT                     # Apre una porta (es. 22, 80, 443) a TUTTI
+sudo iptables -A INPUT -p tcp -s <IP> --dport <PORTA> -j ACCEPT             # Apre una porta SOLO a un IP specifico
+sudo iptables -A INPUT -s <IP> -j DROP                                      # Blocca tutto il traffico da un IP specifico
+sudo iptables -A INPUT -p tcp -s <IP> --dport <PORTA> -j DROP               # Blocca un IP specifico SOLO su una certa porta
+
+# --- 3. TRAFFICO IN USCITA (solo se OUTPUT è impostato su DROP) ---
+sudo iptables -A OUTPUT -p tcp --sport <PORTA> -m conntrack --ctstate ESTABLISHED -j ACCEPT # Permette al servizio sulla <PORTA> di rispondere ai client
+
+# --- 4. POLICY PREDEFINITE (sempre in fondo) ---
+sudo iptables -P INPUT DROP                                                 # Blocca tutto in entrata tranne le regole sopra
+sudo iptables -P FORWARD DROP                                               # Impedisce alla macchina di inoltrare traffico (router)
+sudo iptables -P OUTPUT ACCEPT                                              # Permette alla macchina e agli utenti di navigare
+sudo iptables -P OUTPUT DROP                                                # Blocca la navigazione Internet verso l'esterno
+
+# --- 5. SALVATAGGIO E RIPRISTINO ---
+sudo iptables-save | sudo tee /root/iptables.bak                            # Salva su file le regole attive in RAM
+sudo iptables-restore < /root/iptables.bak                                  # Ricarica le regole dal file (es. dopo un riavvio)
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,78 @@
+Ctrl + Shift + i -> apre strumenti sviluppatore 
+
+HEADACHE:
+strumenti sviluppatore -> network -> risposta http -> campo Flag dentro response headers
+flag{s0no_1nc4strato_nell_h3ader}
+-----------------------------------------------------------------------------------------
+SITO VUOTO:
+strumenti sviluppatore -> network -> vedere dentro risposta http, file .js e file .css
+flag{you_can_t_see_me_in_the_browser}
+-----------------------------------------------------------------------------------------
+RICK ROLLER:
+dato che ci sta redirect, il contenuto della risposta viene scartato quindi andare da terminale
+e fare: curl -i http://roller.challs.olicyber.it/get_flag.php (mostra gli header della risposta HTTP insieme al contenuto (body) della pagina o della risorsa richiesta, senza -i si vede direttamente la flag)
+flag{r1ck_4st1ey_c14ssic_m3m3}
+-----------------------------------------------------------------------------------------
+TIME IS KEY:
+attacco basato sul tempo, richiede di inserire stringa di 6 caratteri (solo numeri o lettere minuscole), leggendo
+codice sorgente se il carattere era giusto ci stava una sleep di 1 secondo, prova tutte combinazioni con lo script
+chiamato timing_attack.py oppure timing_attack.sh (da terminale con: bash timing_attack.sh)
+flag{71m1n6}
+----------------------------------------------------------------------------------------------
+CLICK ME:
+strumenti sviluppatore -> vedere che document.cookie = "cookies="+num crea un cookie chiamato "cookies" e gli
+attribuisce il Value num, per risolvere ciò -> Application -> Cookies -> trova cookie di nome "cookies" e cambia il
+Value con numero grande (es: 10000000000), refresh della pagina e compare flag
+flag{n3v3r_tru5t_c00k1e5}
+----------------------------------------------------------------------------------------------
+BASIC SQLi:
+modifica campo della password html da password a text, cosi vedi cio che scrivi, poi metti come username: admin e
+come password: ' OR 1=1 --  ( ci deve essere uno spazio dopo il commento)
+flag{y0u_sh0uld_u53_pr3p4r3d_st4t3m3nt5}
+--------------------------------------------------------------------------------------
+FLAGS SHOP:
+esegui nel terminale: curl -X POST -d "id=2&costo=100" http://shops.challs.olicyber.it/buy.php
+oppure fai ispeziona su un bottone qualsiasi e imposta parametri hidden "costo" a valore 100 o min, "id" a 2, poi clicca il bottone
+flag{gr4zi3_p3r_l_4cqu1st0}
+---------------------------------------------------------------------------------------
+COOKIE MONSTER ARMY:
+fare accesso normalmente con un utente -> strumenti sviluppatore -> Application -> prendere il Value del cookie, 
+decodificarlo dalla base64 e cambiare il valore dell'username con admin e ricodificare con base64, modificare cookie
+e refreshare pagina
+base64 -> ascii: echo -n "MjAyNi8xMi8xMy0xNzk3MTcxMDc5LXN0b2Nhenpv" | base64 -d
+ascii -> base64: echo -n "2026/12/13-1797171079-admin" | base64 
+flag{c00ki3_4rmy_will_c0nqu3r_th3_w0rld!}
+------------------------------------------------------------------------------------------------------------
+GABIBBO SAYS:
+eseguire il seguente comando: curl -X POST http://gabibbo-says.challs.olicyber.it/ -d "gabibbo=angry"
+flag{v0l3t3_4nCh3_l4_m14_f1rm4?}
+-----------------------------------------------------------------------------------------------------------
+EASY NOTES:
+dal codice sorgente si capisce che ci sta un endpoint dove sono salvate tutte le note, in particolare /api/note/{id}
+andando indietro si vede che si può accedere a tutte le note, in particolare a http://easynotes.challs.olicyber.it/api/note/1 ci stava la flag
+flag{I_us3d_t0_st34l_c00k13s}
+----------------------------------------------------------------------------------------------------------
+SOUND OF SILENCE:
+php se riceve da un tag <input> un parametro il cui name è "input[]" lo interpreta come un array. Aprendo il sorgente si nota il problema della gestione dell'input tramite == e !== quindi aprendo strumenti sviluppatore ->
+modifica name="input" in name="input[]" e clicca bottone invia, il primo controllo passa perché da errore e 0 == null il secondo passa perché si crea implicitamente una stringa concatenata con la flag che è diversa dalla flag stessa
+flag{w0w_you_jus7_found_the_s0und_of_silenc3!}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
