@@ -1,0 +1,129 @@
+================================================================================
+CHEATSHEET COMANDI LINUX - HARDENING, CONTROLLI E CONFIGURAZIONI
+================================================================================
+
+--------------------------------------------------------------------------------
+1. INFORMAZIONI GENERALI E SISTEMA
+--------------------------------------------------------------------------------
+whoami                                          # Mostra il nome dell'utente attualmente loggato
+which <comando>                                 # Mostra il percorso assoluto di un eseguibile (es. which nmap)
+su -                                            # Passa all'utente root caricando il suo ambiente completo
+su - <utente>                                   # Passa a un utente specifico
+apt update && apt install -y <pacchetto>        # Aggiorna la lista pacchetti e installa senza chiedere conferma
+
+--------------------------------------------------------------------------------
+2. GESTIONE UTENTI, GRUPPI E SCADENZA PASSWORD
+--------------------------------------------------------------------------------
+useradd -m -s /bin/bash <utente>                # Crea un nuovo utente con directory home (-m) e shell bash (-s)
+passwd <utente>                                 # Imposta o cambia la password di un utente
+groups <utente>                                 # Mostra tutti i gruppi a cui appartiene un utente
+cat /etc/group                                  # Visualizza tutti i gruppi di sistema e i relativi membri
+usermod -aG <gruppo> <utente>                   # Aggiunge un utente a un gruppo secondario (es. docker, sudo)
+gpasswd -d <utente> <gruppo>                    # Rimuove un utente da un gruppo (es. gpasswd -d utente sudo)
+deluser <utente> <gruppo>                       # Alternativa per rimuovere utente da un gruppo (meno sicura con trattini)
+
+# Gestione scadenze password (comando chage)
+chage -M 1 <utente>                             # Imposta la scadenza della password ogni N giorni (-1 = mai)
+chage -m 7 <utente>                             # Imposta i giorni minimi di attesa prima di poter ricambiare password
+chage -W 7 <utente>                             # Imposta i giorni di preavviso prima della scadenza della password
+chage -I 5 <utente>                             # Imposta i giorni di grazia dopo la scadenza prima del blocco account
+chage -E YYYY-MM-DD <utente>                    # Imposta la data di scadenza dell'intero account (-1 = rimuove)
+chage -d 0 <utente>                             # Forza l'utente a cambiare la password al prossimo accesso
+chage -l <utente>                               # Visualizza tutte le informazioni e scadenze dell'account
+
+--------------------------------------------------------------------------------
+3. CONTROLLO E GESTIONE PERMESSI, PROPRIETÀ E RICERCA FILE
+--------------------------------------------------------------------------------
+ls -l <file_o_dir>                              # Mostra permessi, proprietario e gruppo di file (o contenuto dir)
+ls -ld <dir>                                    # Mostra permessi e proprietario della directory stessa (non il contenuto)
+chown <utente>:<gruppo> <percorso>              # Cambia proprietario e gruppo di un file o cartella (es. root:root)
+chmod 700 <percorso>                            # Rende accessibile (rwx) solo al proprietario, bloccando gli altri
+chmod 440 <file>                                # Sola lettura per proprietario e gruppo (obbligatorio per file sudoers)
+
+# Ricerche di sicurezza (SUID, SGID, World-Writable)
+find / -perm -4100 -type f -exec ls -la {} + 2>/dev/null  # Cerca eseguibili con bit SUID attivo (eseguiti come proprietario)
+find / -perm -2010 -type f -exec ls -la {} + 2>/dev/null  # Cerca eseguibili con bit SGID attivo (eseguiti come gruppo)
+find /home -type f -perm -002 -ls               # Cerca file in /home scrivibili da chiunque (world-writable)
+find /home -type d -perm -002 -ls               # Cerca directory in /home scrivibili da chiunque (world-writable)
+
+--------------------------------------------------------------------------------
+4. PRIVILEGI SUDO E SUDOERS
+--------------------------------------------------------------------------------
+echo '<utente> ALL=(ALL) /usr/bin/cmd' | tee /etc/sudoers.d/<file>   # Permette l'uso di un solo comando con sudo
+echo '<utente> ALL=(ALL) /usr/bin/cmd, !/usr/bin/cmd ?*' | tee ...   # Permette un comando ma ne vieta qualsiasi argomento
+visudo -c -f /etc/sudoers.d/<file>              # Verifica che la sintassi del file sudoers sia corretta e priva di errori
+
+--------------------------------------------------------------------------------
+5. SICUREZZA PASSWORD (PAM) E BOOTLOADER (GRUB)
+--------------------------------------------------------------------------------
+# Configurazione PAM (/etc/security/pwquality.conf)
+cp /etc/security/pwquality.conf /etc/security/pwquality.conf.bak     # Crea un backup della configurazione PAM originale
+# Parametri principali in /etc/security/pwquality.conf:
+# minlen = 8                                    # Lunghezza minima della password (8 caratteri)
+# ucredit = -1                                  # Almeno 1 carattere maiuscolo obbligatorio (valore negativo = minimo)
+# lcredit = -1                                  # Almeno 1 carattere minuscolo obbligatorio
+# dcredit = -1                                  # Almeno 1 numero obbligatorio
+# ocredit = -1                                  # Almeno 1 simbolo speciale obbligatorio
+# enforce_for_root                              # Applica le regole di complessità anche all'utente root
+
+# Configurazione Password GRUB
+grub-mkpasswd-pbkdf2                            # Genera l'hash PBKDF2 della password da inserire in GRUB
+# Aggiungere in /etc/grub.d/40_custom:
+# set superusers="admin"                        # Definisce l'utente amministratore di GRUB
+# password_pbkdf2 admin <HASH>                  # Associa l'hash generato all'utente admin
+sed -i 's/^CLASS="--class gnu-linux --class gnu --class os"/CLASS="--class gnu-linux --class gnu --class os --unrestricted"/' /etc/grub.d/10_linux  # Permette l'avvio normale senza password, chiedendola solo per modifiche
+update-grub                                     # Rigenera il file di configurazione finale di GRUB applicando le modifiche
+
+--------------------------------------------------------------------------------
+6. GESTIONE SERVIZI (SYSTEMD) E PROCESSI
+--------------------------------------------------------------------------------
+systemctl daemon-reload                         # Ricarica i file di configurazione dei servizi (dopo averli creati/modificati)
+systemctl enable --now <servizio>               # Abilita l'avvio automatico al boot e avvia subito il servizio
+systemctl disable --now <servizio>              # Disabilita l'avvio automatico e ferma subito il servizio
+systemctl status <servizio> --no-pager          # Mostra lo stato attuale e gli ultimi log del servizio senza paginazione
+lsof +D /var/log                                # Trova processi con file aperti dentro /var/log e sottocartelle (ricorsivo)
+lsof +d /var/log                                # Trova processi con file aperti esclusivamente nella cartella /var/log
+
+--------------------------------------------------------------------------------
+7. RETE, CONNESSIONI E DEBUG
+--------------------------------------------------------------------------------
+ssh <utente>@<ip>                               # Connessione SSH standard (porta 22)
+ssh -p <porta> <utente>@<ip>                    # Connessione SSH su porta personalizzata (es. -p 2222)
+ssh -i <percorso_chiave> <utente>@<ip>          # Connessione SSH tramite chiave privata
+ss -tulpn | grep <porta>                        # Mostra porte TCP/UDP in ascolto e relativi processi (es. grep 4444)
+nc -lvnp <porta> -e /bin/bash                   # Apre una bind shell in ascolto sulla porta (richiede netcat-traditional)
+nc -nv <ip> <porta>                             # Si connette a un IP e porta specifici tramite netcat
+ip route show | awk '/default/ {print $3}'      # Estrae l'indirizzo IP del gateway predefinito (utile da WSL verso host)
+
+--------------------------------------------------------------------------------
+8. FIREWALL (IPTABLES)
+--------------------------------------------------------------------------------
+iptables -F                                     # Svuota tutte le regole attive (azzera il firewall)
+iptables -L -v -n                               # Elenca le regole attive con contatori e senza risoluzione DNS
+
+# Regole di base e traffico interno
+iptables -A INPUT -i lo -j ACCEPT               # Permette traffico in entrata sull'interfaccia di loopback (localhost)
+iptables -A OUTPUT -o lo -j ACCEPT              # Permette traffico in uscita su loopback (necessario se OUTPUT è DROP)
+iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT # Permette risposte a connessioni già avviate
+
+# Regole per porte e IP specifici
+iptables -A INPUT -p tcp --dport <porta> -j ACCEPT                     # Apre una porta TCP in entrata a qualsiasi IP
+iptables -A INPUT -p tcp -s <ip> --dport <porta> -j ACCEPT             # Apre una porta TCP in entrata SOLO a un IP specifico
+iptables -A INPUT -s <ip> -j DROP                                      # Blocca tutto il traffico proveniente da un IP
+iptables -A OUTPUT -p tcp --sport <porta> -m conntrack --ctstate ESTABLISHED -j ACCEPT # Consente risposta da un servizio locale
+
+# Policy predefinite (da impostare sempre per ultime)
+iptables -P INPUT DROP                          # Blocca tutto il traffico in entrata non esplicitamente permesso
+iptables -P FORWARD DROP                        # Blocca l'inoltro di pacchetti (impedisce alla macchina di fare da router)
+iptables -P OUTPUT ACCEPT                       # Permette tutto il traffico in uscita (navigazione consentita)
+iptables -P OUTPUT DROP                         # Blocca tutto il traffico in uscita (navigazione internet bloccata)
+
+# Salvataggio e ripristino regole
+iptables-save | tee /root/iptables.bak          # Salva la configurazione attuale del firewall su file
+iptables-restore < /root/iptables.bak           # Ripristina le regole del firewall salvate in precedenza
+
+--------------------------------------------------------------------------------
+9. PRIVILEGE ESCALATION TRAMITE DOCKER
+--------------------------------------------------------------------------------
+docker run -v /:/mnt --rm -it alpine chroot /mnt /bin/bash  # Monta l'intero filesystem dell'host in /mnt ed esegue bash come root
+================================================================================

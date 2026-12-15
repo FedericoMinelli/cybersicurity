@@ -6,6 +6,11 @@ SSH:
 ssh nome_utente@indirizzo_ip
 ssh -p 2222 nome_utente@indirizzo_ip	-> in caso di porta diversa dalla 22
 ssh -i percorso/della/chiave nome_utente@indirizzo_ip	-> in caso di file chiave
+----------------------------------------------------------------------------------
+DOCKER:
+docker ps                                        	# Legge nome o ID del container attivo
+docker exec -it <nome_container> bash            	# Entra nel container come root
+docker exec -it -u utente-lab <nome_container> bash  	# Entra direttamente con un utente specifico
 ---------------------------------------------------------------------------------
 GRUPPI:
 cat /etc/group		-> mostra gruppi, es: sudo:x:27:utente-lab (<nome gruppo>:x:<GID>:<utente1,utente2>)

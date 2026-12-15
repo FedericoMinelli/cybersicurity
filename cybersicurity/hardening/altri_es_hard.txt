@@ -1,0 +1,78 @@
+---------------------------------------------------------------------------------------------
+ALTRI ESERCIZI
+---------------------------------------------------------------------------------------------
+ES: 
+
+sudo useradd -m -s /bin/bash utente-prova
+sudo passwd utente-prova
+
+echo 'utente-prova ALL=(root) /usr/bin/systemctl restart nginx, /usr/bin/head /var/log/*, !/usr/bin/head *..*, !/usr/bin/head * *' | sudo tee /etc/sudoers.d/utente-prova
+sudo chmod 440 /etc/sudoers.d/utente-prova
+
+sudo chage -M 30 utente-prova
+sudo chage -W 5 utente-prova
+sudo chage -d 0 utente-prova
+
+-------------------------------------------------------------------------------------------
+
+su -	(accedo a root)
+
+cat << 'EOF' > /etc/systemd/system/lab-listener.service
+[Unit]
+Description=Lab listener service
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/nc.traditional -lvnp 5555 -e /bin/bash
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable --now lab-listener.service
+systemctl status lab-listener.service --no-pager
+ss -tulpn | grep 5555
+
+sudo mkdir /opt/audit_segreto
+sudo chown root:root /opt/audit_segreto
+sudo chmod 700 /opt/audit_segreto
+
+
+sudo find /etc -type f -perm -002 -ls
+sudo find / -type f -perm -4100 -ls 2>/dev/null
+
+sudo lsof +D /var/log
+
+--------------------------------------------------------------------------------------
+
+sudo iptables -A INPUT -i lo -j ACCEPT
+sudo iptables -A OUTPUT -o lo -j ACCEPT
+sudo iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+sudo iptables -A INPUT -p tcp -s 10.0.2.2 --dport 22 -j ACCEPT
+sudo iptables -A OUTPUT -p tcp --dport 443 -j ACCEPT
+sudo iptables -A OUTPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+sudo iptables -P INPUT DROP
+sudo iptables -P FORWARD DROP
+sudo iptables -P OUTPUT DROP
+sudo iptables-save | sudo tee /root/iptables_esame.bak
+
+
+cp /etc/security/pwquality.conf /etc/security/pwquality.conf.bak
+
+cat << 'EOF' >> /etc/security/pwquality.conf
+minlen = 10		 
+ucredit = -1		 
+lcredit = -1		 
+dcredit = -2		 
+ocredit = -1		 
+maxrepeat = 2		 
+badwords = debian 
+enforce_for_root
+EOF
+
+
+

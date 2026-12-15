@@ -10,7 +10,7 @@ Es2 - Configura sudo affinchè un utente possa eseguire solo un comando specific
 
 echo 'utente-lab ALL=(ALL) /usr/bin/nmap, !/usr/bin/nmap ?*' | sudo tee /etc/sudoers.d/utente-lab
 sudo chmod 440 /etc/sudoers.d/utente-lab
-sudo gpasswd -d utente-lab sudo 2>/dev/null || true
+sudo gpasswd -d utente-lab sudo 2>/dev/null || true		# rimuove permessi dal gruppo sudo (può essere anche un altro gruppo)
 -----------------------------------------------------------------------------------------------
 Es3 e 4 - Cercare tutti gli eseguibili con SUID e Cercare tutti gli eseguibili con SGID
 
@@ -22,6 +22,8 @@ Es5 - file dedicato
 Es6 - Installare e configurare un modulo PAM per richiedere caratteristiche minime alla password (min 8 caratteri, maiuscole, minuscole e simboli)
 
 andare su root (su -), poi fare:
+
+sudo apt update && sudo apt install -y libpam-pwquality
 
 cp /etc/security/pwquality.conf /etc/security/pwquality.conf.bak -> crea file beackup, non necessario solo per tornare indietro se si sbaglia
 
